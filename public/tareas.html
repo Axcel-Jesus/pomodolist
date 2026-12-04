@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Organiza tus tareas, enfócate con Pomodoro y revisa tu progreso en PomoDo-List.">
+    <title>Mi espacio de enfoque | PomoDo-List</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="workspace-page">
+    <header class="workspace-header">
+        <a class="brand" href="/" aria-label="PomoDo-List, inicio">
+            <span class="brand-mark" aria-hidden="true">P</span>
+            <span>PomoDo<span class="brand-accent">-List</span></span>
+        </a>
+        <nav class="workspace-nav" aria-label="Navegación de usuario">
+            <a id="profileLink" href="perfil.html" aria-label="Mi perfil"><span class="nav-profile-icon" aria-hidden="true">◎</span> <span id="profileAliasLink">Mi perfil</span></a>
+            <button id="btnLogout" class="workspace-logout" type="button">Cerrar sesión <span aria-hidden="true">↗</span></button>
+        </nav>
+    </header>
+
+    <main class="workspace-main">
+        <section class="workspace-intro">
+            <div>
+                <p class="workspace-eyebrow"><span></span> TU ESPACIO DE ENFOQUE</p>
+                <h1>Hola, vamos paso a paso.</h1>
+                <p>Organiza tus prioridades y dedica toda tu atención a una cosa a la vez.</p>
+            </div>
+            <div class="today-badge">
+                <span class="today-icon" aria-hidden="true">▦</span>
+                <span><strong>Hoy</strong><small id="todayDate"></small></span>
+            </div>
+        </section>
+
+        <section class="work-grid" aria-label="Temporizador y tareas">
+            <article class="workspace-card timer-card">
+                <div class="card-heading">
+                    <div class="heading-icon timer-heading-icon" aria-hidden="true">◷</div>
+                    <div>
+                        <p class="card-overline">MÉTODO POMODORO</p>
+                        <h2>Tiempo de enfoque</h2>
+                    </div>
+                    <span class="timer-mode">TRABAJO</span>
+                </div>
+                <p class="timer-caption">Un bloque a la vez. Tú puedes.</p>
+                <p id="activeTaskLabel" class="active-task-label" aria-live="polite">Sin tarea seleccionada</p>
+                <label class="focus-duration" for="minutosConfig">
+                    <span>Minutos de enfoque</span>
+                    <input type="number" id="minutosConfig" value="25" min="1" max="120" inputmode="numeric">
+                </label>
+                <div class="timer-face" aria-label="Tiempo restante">
+                    <span id="timer" role="timer" aria-live="off">25:00</span>
+                    <small>MINUTOS</small>
+                </div>
+                <div class="timer-controls">
+                    <button id="btnStart" class="timer-start" type="button">
+                        <span id="timerButtonIcon" aria-hidden="true">▶</span>
+                        <span id="timerButtonText">Comenzar enfoque</span>
+                    </button>
+                    <button id="btnReset" class="timer-reset" type="button" aria-label="Reiniciar temporizador" title="Reiniciar temporizador">↻</button>
+                </div>
+                <p id="timerStatus" class="timer-status" role="status" aria-live="polite">Listo cuando tú lo estés</p>
+                <p id="breakHint" class="break-hint">Después de enfocarte, descansa 5 minutos.</p>
+                <div class="timer-decoration" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            </article>
+
+            <article class="workspace-card tasks-card">
+                <div class="card-heading tasks-heading">
+                    <div class="heading-icon tasks-heading-icon" aria-hidden="true">✓</div>
+                    <div>
+                        <p class="card-overline">TU LISTA PERSONAL</p>
+                        <h2>Mis tareas</h2>
+                    </div>
+                    <span class="task-count" id="taskCount">0 tareas</span>
+                </div>
+
+                <div class="task-progress">
+                    <div class="progress-labels">
+                        <span>Progreso de tu lista</span>
+                        <strong id="textoProgreso">0% (0/0)</strong>
+                    </div>
+                    <div class="progress-track" role="progressbar" aria-label="Progreso de tareas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <span id="barraProgreso"></span>
+                    </div>
+                </div>
+
+                <form id="formTarea" class="task-form">
+                    <label class="sr-only" for="titulo">Nueva tarea</label>
+                    <input type="text" id="titulo" placeholder="¿Qué necesitas hacer?" maxlength="120" required>
+                    <div class="task-planning-fields">
+                        <label for="pomodorosObjetivo">Pomodoros estimados
+                            <input type="number" id="pomodorosObjetivo" value="1" min="1" max="100" required>
+                        </label>
+                        <label for="duracionPomodoro">Minutos por pomodoro
+                            <input type="number" id="duracionPomodoro" value="25" min="1" max="120" required>
+                        </label>
+                    </div>
+                    <button type="submit"><span aria-hidden="true">＋</span> Agregar tarea</button>
+                </form>
+                <details class="task-details">
+                    <summary>Agregar detalles opcionales</summary>
+                    <div class="task-extra-fields">
+                        <label for="curso">Curso o proyecto
+                            <input type="text" id="curso" maxlength="120" placeholder="Ej. Desarrollo web">
+                        </label>
+                        <label for="meta">Meta de esta tarea
+                            <input type="text" id="meta" maxlength="255" placeholder="¿Qué quieres lograr?">
+                        </label>
+                        <label for="fecha_limite">Fecha límite
+                            <input type="datetime-local" id="fecha_limite">
+                        </label>
+                    </div>
+                </details>
+
+                <div class="task-list-heading">
+                    <span>Tu lista</span>
+                    <span class="list-hint">Un pequeño avance cuenta</span>
+                </div>
+                <div id="listaTareas" class="task-list" aria-live="polite">
+                    <p class="task-empty">Cargando tus tareas...</p>
+                </div>
+            </article>
+        </section>
+
+        <section class="workspace-card analytics-card" aria-labelledby="analyticsTitle">
+            <div class="analytics-heading">
+                <div>
+                    <p class="card-overline">RESUMEN DE ACTIVIDAD</p>
+                    <h2 id="analyticsTitle">Tu progreso, a la vista.</h2>
+                </div>
+                <span class="analytics-note">Cada paso suma</span>
+            </div>
+            <div class="stats-grid">
+                <article class="stat-tile stat-total">
+                    <span class="stat-icon" aria-hidden="true">▤</span>
+                    <span class="stat-number" id="statTotal">0</span>
+                    <span class="stat-label">Tareas en total</span>
+                </article>
+                <article class="stat-tile stat-done">
+                    <span class="stat-icon" aria-hidden="true">✓</span>
+                    <span class="stat-number" id="statCompletadas">0</span>
+                    <span class="stat-label">Completadas</span>
+                </article>
+                <article class="stat-tile stat-pending">
+                    <span class="stat-icon" aria-hidden="true">◷</span>
+                    <span class="stat-number" id="statPendientes">0</span>
+                    <span class="stat-label">Por hacer</span>
+                </article>
+                <article class="stat-tile stat-pomodoro">
+                    <span class="stat-icon" aria-hidden="true">●</span>
+                    <span class="stat-number" id="statPomodoros">0</span>
+                    <span class="stat-label">Pomodoros hechos</span>
+                </article>
+                <article class="stat-tile stat-hours">
+                    <span class="stat-icon" aria-hidden="true">⌁</span>
+                    <span class="stat-number" id="statHoras">0.0</span>
+                    <span class="stat-label">Horas enfocado</span>
+                </article>
+                <article class="stat-tile stat-streak">
+                    <span class="stat-icon" aria-hidden="true">↗</span>
+                    <span class="stat-number" id="statRacha">0</span>
+                    <span class="stat-label">Días de racha</span>
+                </article>
+            </div>
+            <div class="chart-container">
+                <div class="chart-caption">
+                    <h3>Actividad de enfoque</h3>
+                    <span>Minutos de enfoque por día</span>
+                </div>
+                <div id="graficoTareas" class="activity-chart-container"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="workspace-footer">
+        <span>PomoDo-List</span>
+        <span>Enfócate en lo que importa.</span>
+    </footer>
+
+    <script src="js/actividad.js"></script>
+    <script src="js/tareas.js"></script>
+</body>
+</html>
