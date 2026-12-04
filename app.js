@@ -17,6 +17,8 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'clave_secreta_super_segura
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+
+app.set('trust proxy', 1);
 // Sesiones
 app.use(
     session({
