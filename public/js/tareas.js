@@ -4,9 +4,13 @@ let corriendo = false;
 let enDescanso = false;
 let minutosSeleccionados = 25;
 let tareaEnfoque = null;
+let actividadVista = 'dias';
+let actividadDesplazamiento = 0;
 const tituloOriginal = document.title;
 
 const timerElement = document.getElementById('timer');
+const timerMinutesElement = document.getElementById('timerMinutes');
+const timerSecondsElement = document.getElementById('timerSeconds');
 const timerStatus = document.getElementById('timerStatus');
 const timerButtonText = document.getElementById('timerButtonText');
 const timerButtonIcon = document.getElementById('timerButtonIcon');
@@ -18,6 +22,28 @@ const timerMode = document.querySelector('.timer-mode');
 const breakHint = document.getElementById('breakHint');
 const activeTaskLabel = document.getElementById('activeTaskLabel');
 const startButton = document.getElementById('btnStart');
+const expandTimerButton = document.getElementById('btnExpandTimer');
+const timerCard = document.querySelector('.timer-card');
+
+function cambiarModoExpandido(expandido) {
+    document.body.classList.toggle('timer-focus-mode', expandido);
+    document.documentElement.classList.toggle('timer-focus-mode', expandido);
+    timerCard.classList.toggle('timer-card-expanded', expandido);
+    expandTimerButton.setAttribute('aria-pressed', String(expandido));
+    expandTimerButton.setAttribute('aria-label', expandido ? 'Volver al tamaño normal' : 'Ampliar temporizador');
+    expandTimerButton.title = expandido ? 'Volver al tamaño normal' : 'Ampliar temporizador';
+}
+
+expandTimerButton.addEventListener('click', () => {
+    cambiarModoExpandido(!timerCard.classList.contains('timer-card-expanded'));
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && timerCard.classList.contains('timer-card-expanded')) {
+        cambiarModoExpandido(false);
+        expandTimerButton.focus();
+    }
+});
 
 document.getElementById('todayDate').textContent = new Intl.DateTimeFormat('es-PE', {
     weekday: 'short',
@@ -90,7 +116,9 @@ async function registrarPomodoro(duracion, completada = true) {
 function actualizarReloj() {
     const minutos = String(Math.floor(tiempo / 60)).padStart(2, '0');
     const segundos = String(tiempo % 60).padStart(2, '0');
-    timerElement.textContent = `${minutos}:${segundos}`;
+    timerMinutesElement.textContent = minutos;
+    timerSecondsElement.textContent = segundos;
+    timerElement.setAttribute('aria-label', `${Number(minutos)} minutos y ${Number(segundos)} segundos restantes`);
     document.title = corriendo
         ? `${enDescanso ? '☕' : '⏱'} ${minutos}:${segundos} | PomoDo-List`
         : tituloOriginal;
@@ -486,12 +514,83 @@ async function cargarEstadisticas() {
         if (typeof window.renderActivityChart !== 'function') {
             throw new Error('No se pudo iniciar el gráfico de actividad.');
         }
-        window.renderActivityChart(graficoContainer, data.porDia);
+        await cargarActividad();
     } catch (error) {
         console.error('Error al cargar estadísticas:', error);
         graficoContainer.textContent = 'No se pudieron cargar tus estadísticas. Inténtalo de nuevo.';
     }
 }
+
+function actualizarControlesActividad(datos) {
+    const periodo = document.getElementById('actividadPeriodo');
+    const descripcion = document.getElementById('actividadDescripcion');
+    const anterior = document.getElementById('actividadAnterior');
+    const siguiente = document.getElementById('actividadSiguiente');
+    const mensual = actividadVista === 'meses';
+
+    descripcion.textContent = mensual ? 'Minutos de enfoque por mes' : 'Minutos de enfoque por día';
+    if (actividadDesplazamiento === 0) {
+        periodo.textContent = mensual ? 'Últimos 12 meses' : 'Últimos 7 días';
+    } else {
+        periodo.textContent = `${datos[0]?.dia || ''} – ${datos[datos.length - 1]?.dia || ''}`;
+    }
+
+    anterior.disabled = actividadDesplazamiento >= 1200;
+    siguiente.disabled = actividadDesplazamiento === 0;
+}
+
+async function cargarActividad() {
+    const controles = [
+        document.getElementById('actividadVista'),
+        document.getElementById('actividadAnterior'),
+        document.getElementById('actividadSiguiente')
+    ];
+    controles.forEach((control) => { control.disabled = true; });
+    try {
+        const query = new URLSearchParams({
+            vista: actividadVista,
+            desplazamiento: String(actividadDesplazamiento)
+        });
+        const response = await fetch(`/api/tareas/actividad?${query}`, { credentials: 'same-origin' });
+        if (response.status === 401) {
+            window.location.href = 'login.html';
+            return;
+        }
+        if (!response.ok) throw new Error('No se pudo cargar la actividad de enfoque.');
+
+        const data = await response.json();
+        actualizarControlesActividad(data.datos);
+        window.renderActivityChart(graficoContainer, data.datos, data.vista);
+    } catch (error) {
+        console.error('Error al cargar actividad de enfoque:', error);
+        graficoContainer.textContent = 'No se pudo cargar la actividad de enfoque. Inténtalo de nuevo.';
+        document.getElementById('actividadPeriodo').textContent = 'No disponible';
+    } finally {
+        controles[0].disabled = false;
+        controles[1].disabled = actividadDesplazamiento >= 1200;
+        controles[2].disabled = actividadDesplazamiento === 0;
+    }
+}
+
+document.getElementById('actividadVista').addEventListener('change', (event) => {
+    actividadVista = event.target.value;
+    actividadDesplazamiento = 0;
+    cargarActividad();
+});
+
+document.getElementById('actividadAnterior').addEventListener('click', () => {
+    if (actividadDesplazamiento < 1200) {
+        actividadDesplazamiento++;
+        cargarActividad();
+    }
+});
+
+document.getElementById('actividadSiguiente').addEventListener('click', () => {
+    if (actividadDesplazamiento > 0) {
+        actividadDesplazamiento--;
+        cargarActividad();
+    }
+});
 
 actualizarReloj();
 cargarAliasPerfil();

@@ -183,6 +183,60 @@ exports.getEstadisticas = async (req, res) => {
     }
 };
 
+exports.getActividad = async (req, res) => {
+    const vista = req.query.vista === undefined ? 'dias' : req.query.vista;
+    const desplazamiento = req.query.desplazamiento === undefined ? '0' : req.query.desplazamiento;
+    if (!['dias', 'meses'].includes(vista)) {
+        return res.status(400).json({ error: 'vista debe ser dias o meses' });
+    }
+    if (!/^\d+$/.test(desplazamiento) || Number(desplazamiento) > 1200) {
+        return res.status(400).json({ error: 'desplazamiento debe ser un entero entre 0 y 1200' });
+    }
+
+    try {
+        const consulta = vista === 'dias'
+            ? `
+                SELECT TO_CHAR(periodo.fecha::date, 'YYYY-MM-DD') AS fecha,
+                       TO_CHAR(periodo.fecha::date, 'DD/MM') AS dia,
+                       COALESCE(SUM(sp.duracion_minutos), 0)::INTEGER AS minutos
+                FROM generate_series(
+                    CURRENT_DATE - (($2::INTEGER * 7 + 6) * INTERVAL '1 day'),
+                    CURRENT_DATE - ($2::INTEGER * 7 * INTERVAL '1 day'),
+                    INTERVAL '1 day'
+                ) AS periodo(fecha)
+                LEFT JOIN sesiones_pomodoro sp
+                  ON sp.usuario_id = $1
+                 AND sp.tipo = 'trabajo'
+                 AND sp.completado_en >= periodo.fecha
+                 AND sp.completado_en < periodo.fecha + INTERVAL '1 day'
+                GROUP BY periodo.fecha::date
+                ORDER BY periodo.fecha::date ASC
+            `
+            : `
+                SELECT TO_CHAR(periodo.fecha::date, 'YYYY-MM') AS fecha,
+                       TO_CHAR(periodo.fecha::date, 'MM/YYYY') AS dia,
+                       COALESCE(SUM(sp.duracion_minutos), 0)::INTEGER AS minutos
+                FROM generate_series(
+                    DATE_TRUNC('month', CURRENT_DATE)::date - (($2::INTEGER * 12 + 11) * INTERVAL '1 month'),
+                    DATE_TRUNC('month', CURRENT_DATE)::date - ($2::INTEGER * 12 * INTERVAL '1 month'),
+                    INTERVAL '1 month'
+                ) AS periodo(fecha)
+                LEFT JOIN sesiones_pomodoro sp
+                  ON sp.usuario_id = $1
+                 AND sp.tipo = 'trabajo'
+                 AND sp.completado_en >= periodo.fecha
+                 AND sp.completado_en < periodo.fecha + INTERVAL '1 month'
+                GROUP BY periodo.fecha::date
+                ORDER BY periodo.fecha::date ASC
+            `;
+        const resultado = await db.query(consulta, [req.session.userId, Number(desplazamiento)]);
+        res.status(200).json({ vista, desplazamiento: Number(desplazamiento), datos: resultado.rows });
+    } catch (error) {
+        console.error('Error al obtener la actividad de enfoque:', error);
+        res.status(500).json({ error: 'Error al obtener la actividad de enfoque' });
+    }
+};
+
 function validarCamposTarea(campos, parcial = false) {
     const reglas = [
         ['titulo', 'El título', 120, true],
