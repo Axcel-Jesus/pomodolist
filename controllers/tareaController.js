@@ -134,33 +134,51 @@ exports.getEstadisticas = async (req, res) => {
             [req.session.userId]
         );
         const porDiaRes = await db.query(`
-            SELECT TO_CHAR(dias.fecha::date, 'YYYY-MM-DD') AS fecha,
-                   TO_CHAR(dias.fecha::date, 'DD/MM') AS dia,
+            WITH dias AS (
+                SELECT fecha::date AS fecha
+                FROM generate_series(
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date - INTERVAL '6 days',
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date,
+                    INTERVAL '1 day'
+                ) AS periodo(fecha)
+            ),
+            rangos AS (
+                SELECT fecha,
+                       (fecha::timestamp AT TIME ZONE 'America/Lima')
+                           AT TIME ZONE current_setting('TimeZone') AS inicio,
+                       ((fecha + 1)::timestamp AT TIME ZONE 'America/Lima')
+                           AT TIME ZONE current_setting('TimeZone') AS fin
+                FROM dias
+            )
+            SELECT TO_CHAR(rangos.fecha, 'YYYY-MM-DD') AS fecha,
+                   TO_CHAR(rangos.fecha, 'DD/MM') AS dia,
                    COALESCE(SUM(sp.duracion_minutos), 0)::INTEGER AS minutos
-            FROM generate_series(
-                CURRENT_DATE - INTERVAL '6 days',
-                CURRENT_DATE,
-                INTERVAL '1 day'
-            ) AS dias(fecha)
+            FROM rangos
             LEFT JOIN sesiones_pomodoro sp
               ON sp.usuario_id = $1
              AND sp.tipo = 'trabajo'
-             AND sp.completado_en >= dias.fecha
-             AND sp.completado_en < dias.fecha + INTERVAL '1 day'
-            GROUP BY dias.fecha::date
-            ORDER BY dias.fecha::date ASC
+             AND sp.completado_en >= rangos.inicio
+             AND sp.completado_en < rangos.fin
+            GROUP BY rangos.fecha
+            ORDER BY rangos.fecha ASC
         `, [req.session.userId]);
         const fechasRes = await db.query(
-            `SELECT DISTINCT TO_CHAR(completado_en::date, 'YYYY-MM-DD') AS dia
+            `SELECT DISTINCT TO_CHAR(
+                 ((completado_en AT TIME ZONE current_setting('TimeZone'))
+                    AT TIME ZONE 'America/Lima')::date,
+                 'YYYY-MM-DD'
+             ) AS dia
              FROM sesiones_pomodoro
              WHERE usuario_id = $1 AND tipo = 'trabajo'
              ORDER BY dia DESC`,
             [req.session.userId]
         );
         const diasTrabajo = new Set(fechasRes.rows.map((row) => row.dia));
-        const hoy = new Date();
-        hoy.setUTCHours(0, 0, 0, 0);
-        const hoyKey = hoy.toISOString().slice(0, 10);
+        const hoyRes = await db.query(
+            `SELECT TO_CHAR((CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date, 'YYYY-MM-DD') AS hoy`
+        );
+        const hoyKey = hoyRes.rows[0].hoy;
+        const hoy = new Date(`${hoyKey}T00:00:00Z`);
         const ayer = new Date(hoy);
         ayer.setUTCDate(ayer.getUTCDate() - 1);
         const primerDia = diasTrabajo.has(hoyKey) ? hoy : ayer;
@@ -196,38 +214,66 @@ exports.getActividad = async (req, res) => {
     try {
         const consulta = vista === 'dias'
             ? `
+                WITH periodos AS (
+                    SELECT fecha::date AS fecha
+                    FROM generate_series(
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date
+                            - (($2::INTEGER * 7 + 6) * INTERVAL '1 day'),
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date
+                            - ($2::INTEGER * 7 * INTERVAL '1 day'),
+                        INTERVAL '1 day'
+                    ) AS periodo(fecha)
+                ),
+                rangos AS (
+                    SELECT fecha,
+                           (fecha::timestamp AT TIME ZONE 'America/Lima')
+                               AT TIME ZONE current_setting('TimeZone') AS inicio,
+                           ((fecha + 1)::timestamp AT TIME ZONE 'America/Lima')
+                               AT TIME ZONE current_setting('TimeZone') AS fin
+                    FROM periodos
+                )
                 SELECT TO_CHAR(periodo.fecha::date, 'YYYY-MM-DD') AS fecha,
                        TO_CHAR(periodo.fecha::date, 'DD/MM') AS dia,
                        COALESCE(SUM(sp.duracion_minutos), 0)::INTEGER AS minutos
-                FROM generate_series(
-                    CURRENT_DATE - (($2::INTEGER * 7 + 6) * INTERVAL '1 day'),
-                    CURRENT_DATE - ($2::INTEGER * 7 * INTERVAL '1 day'),
-                    INTERVAL '1 day'
-                ) AS periodo(fecha)
+                FROM rangos AS periodo
                 LEFT JOIN sesiones_pomodoro sp
                   ON sp.usuario_id = $1
                  AND sp.tipo = 'trabajo'
-                 AND sp.completado_en >= periodo.fecha
-                 AND sp.completado_en < periodo.fecha + INTERVAL '1 day'
-                GROUP BY periodo.fecha::date
-                ORDER BY periodo.fecha::date ASC
+                 AND sp.completado_en >= periodo.inicio
+                 AND sp.completado_en < periodo.fin
+                GROUP BY periodo.fecha
+                ORDER BY periodo.fecha ASC
             `
             : `
+                WITH periodos AS (
+                    SELECT fecha::date AS fecha
+                    FROM generate_series(
+                        DATE_TRUNC('month', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date
+                            - (($2::INTEGER * 12 + 11) * INTERVAL '1 month'),
+                        DATE_TRUNC('month', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date
+                            - ($2::INTEGER * 12 * INTERVAL '1 month'),
+                        INTERVAL '1 month'
+                    ) AS periodo(fecha)
+                ),
+                rangos AS (
+                    SELECT fecha,
+                           (fecha::timestamp AT TIME ZONE 'America/Lima')
+                               AT TIME ZONE current_setting('TimeZone') AS inicio,
+                           ((fecha + INTERVAL '1 month')::timestamp AT TIME ZONE 'America/Lima')
+                               AT TIME ZONE current_setting('TimeZone') AS fin
+                    FROM periodos
+                )
                 SELECT TO_CHAR(periodo.fecha::date, 'YYYY-MM') AS fecha,
                        TO_CHAR(periodo.fecha::date, 'MM/YYYY') AS dia,
                        COALESCE(SUM(sp.duracion_minutos), 0)::INTEGER AS minutos
-                FROM generate_series(
-                    DATE_TRUNC('month', CURRENT_DATE)::date - (($2::INTEGER * 12 + 11) * INTERVAL '1 month'),
-                    DATE_TRUNC('month', CURRENT_DATE)::date - ($2::INTEGER * 12 * INTERVAL '1 month'),
-                    INTERVAL '1 month'
-                ) AS periodo(fecha)
+                FROM rangos AS periodo
                 LEFT JOIN sesiones_pomodoro sp
                   ON sp.usuario_id = $1
                  AND sp.tipo = 'trabajo'
-                 AND sp.completado_en >= periodo.fecha
-                 AND sp.completado_en < periodo.fecha + INTERVAL '1 month'
-                GROUP BY periodo.fecha::date
-                ORDER BY periodo.fecha::date ASC
+                 AND sp.completado_en >= periodo.inicio
+                 AND sp.completado_en < periodo.fin
+                GROUP BY periodo.fecha
+                ORDER BY periodo.fecha ASC
             `;
         const resultado = await db.query(consulta, [req.session.userId, Number(desplazamiento)]);
         res.status(200).json({ vista, desplazamiento: Number(desplazamiento), datos: resultado.rows });

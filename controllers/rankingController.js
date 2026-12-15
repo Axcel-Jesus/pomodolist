@@ -3,23 +3,23 @@ const db = require('../db');
 const periodos = {
     dia: {
         etiqueta: 'Hoy',
-        inicio: 'CURRENT_DATE',
-        fin: "CURRENT_DATE + INTERVAL '1 day'"
+        inicio: "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date",
+        fin: "((CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date + 1)"
     },
     semana: {
         etiqueta: 'Esta semana',
-        inicio: "DATE_TRUNC('week', CURRENT_DATE)::date",
-        fin: "DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '1 week'"
+        inicio: "DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date",
+        fin: "(DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date + 7)"
     },
     mes: {
         etiqueta: 'Este mes',
-        inicio: "DATE_TRUNC('month', CURRENT_DATE)::date",
-        fin: "DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'"
+        inicio: "DATE_TRUNC('month', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date",
+        fin: "(DATE_TRUNC('month', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date + INTERVAL '1 month')::date"
     },
     anio: {
         etiqueta: 'Este año',
-        inicio: "DATE_TRUNC('year', CURRENT_DATE)::date",
-        fin: "DATE_TRUNC('year', CURRENT_DATE) + INTERVAL '1 year'"
+        inicio: "DATE_TRUNC('year', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date",
+        fin: "(DATE_TRUNC('year', CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date + INTERVAL '1 year')::date"
     }
 };
 
@@ -42,8 +42,12 @@ exports.getRanking = async (req, res) => {
                 FROM usuarios u
                 JOIN sesiones_pomodoro sp ON sp.usuario_id = u.id
                 WHERE sp.tipo = 'trabajo'
-                  AND sp.completado_en >= ${periodo.inicio}
-                  AND sp.completado_en < ${periodo.fin}
+                  AND sp.completado_en >= (
+                      ${periodo.inicio}::timestamp AT TIME ZONE 'America/Lima'
+                  ) AT TIME ZONE current_setting('TimeZone')
+                  AND sp.completado_en < (
+                      ${periodo.fin}::timestamp AT TIME ZONE 'America/Lima'
+                  ) AT TIME ZONE current_setting('TimeZone')
                 GROUP BY u.id, u.alias
             )
             SELECT usuario_id, alias, minutos, posicion
